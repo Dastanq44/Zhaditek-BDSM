@@ -1,0 +1,33 @@
+# Free Supabase projects pause after about a week without activity.
+# This pings the database twice a week so the library never falls asleep.
+# The ping only calls a function that returns "pong"; no meme data is touched.
+# GitHub switches off schedules in repos with no commits for 60 days, so each
+# run also updates .github/last-ping.txt (this does not redeploy the site).
+name: Keep Supabase awake
+
+on:
+  schedule:
+    - cron: '17 6 * * 1,4'
+  workflow_dispatch:
+
+permissions:
+  contents: write   # to note the last ping, so GitHub never turns this schedule off
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ping Supabase
+        run: |
+          URL=$(jq -r '.supabaseUrl' site.config.json)
+          KEY=$(jq -r '.supabaseAnonKey' site.config.json)
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "Supabase not configured yet, nothing to ping."; exit 0; fi
+          curl -sf -X POST "$URL/rest/v1/rpc/ping" -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}'
+      - name: Record the ping
+        run: |
+          date -u +"%Y-%m-%dT%H:%M:%SZ" > .github/last-ping.txt
+          git config user.name "keep-alive bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/last-ping.txt
+          git commit -m "Keep-alive ping" && git push || true
