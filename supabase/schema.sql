@@ -139,6 +139,16 @@ alter table public.meme_revisions enable row level security;
 
 revoke all on public.profiles, public.memes, public.meme_media, public.meme_revisions from anon;
 
+-- Newer Supabase projects no longer grant table access automatically,
+-- so give signed-in friends exactly what the app needs (rows are still
+-- filtered by the policies below).
+grant usage on schema public to authenticated;
+grant select, update on public.profiles to authenticated;
+grant select, insert, update on public.memes to authenticated;
+grant select, insert, update, delete on public.meme_media to authenticated;
+grant select on public.meme_revisions to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+
 drop policy if exists "friends read profiles" on public.profiles;
 create policy "friends read profiles" on public.profiles
   for select to authenticated using (true);
